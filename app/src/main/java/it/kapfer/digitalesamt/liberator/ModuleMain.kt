@@ -12,7 +12,6 @@ import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.File
-import kotlin.coroutines.Continuation
 
 // Classes used by multiple apps
 const val ROOTBEER_CLASS: String = "com.scottyab.rootbeer.RootBeer"
@@ -94,13 +93,13 @@ class ModuleMain : IXposedHookZygoteInit, IXposedHookLoadPackage {
         // bootloader checks -> pretend locked/okay
         hookSafely(cls, cl, "isBootloaderOkay", XC_MethodReplacement.returnConstant(true))
         hookSafely(cls, cl, "getBootloaderOkay",
-            XC_MethodReplacement.returnConstant(true), Continuation::class.java)
+            XC_MethodReplacement.returnConstant(true), "kotlin.coroutines.Continuation")
 
-        // attestation -> skip it (flip these to true if login still fails)
+        // attestation -> report device as capable of valid attestation
         hookSafely(cls, cl, "getAttestationSupported",
-            XC_MethodReplacement.returnConstant(false), Continuation::class.java)
+            XC_MethodReplacement.returnConstant(true), "kotlin.coroutines.Continuation")
         hookSafely(cls, cl, "hasAttestationForUnknownPackage",
-            XC_MethodReplacement.returnConstant(false), Continuation::class.java)
+            XC_MethodReplacement.returnConstant(false), "kotlin.coroutines.Continuation")
     }
 
     private fun hookSafely(cls: String, cl: ClassLoader, method: String, repl: XC_MethodReplacement, vararg params: Any) {

@@ -12,6 +12,7 @@ import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.File
+import kotlin.coroutines.Continuation
 
 // Classes used by multiple apps
 const val ROOTBEER_CLASS: String = "com.scottyab.rootbeer.RootBeer"
@@ -84,10 +85,29 @@ class ModuleMain : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     private fun handleDigitalesAmt(lpparam: XC_LoadPackage.LoadPackageParam) {
         XposedBridge.log("Detected Digitales Amt")
-        if (getPackageVersion(lpparam) >= 2024011841) {
-            XposedHelpers.findAndHookMethod(DEVICE_INTEGRITY_CHECK_CLASS, lpparam.classLoader, "attestationSupportCheck", XC_MethodReplacement.DO_NOTHING)
-        }
-        handleASitPlusIntegrityCheck(lpparam)
+        val cl = lpparam.classLoader
+        val cls = DEVICE_INTEGRITY_CHECK_CLASS
+
+        // root check -> pretend clean
+        hookSafely(cls, cl, "isDeviceRooted", XC_MethodReplacement.returnConstant(false))
+
+        // bootloader checks -> pretend locked/okay
+        hookSafely(cls, cl, "isBootloaderOkay", XC_MethodReplacement.returnConstant(true))
+        hookSafely(cls, cl, "getBootloaderOkay",
+            XC_MethodReplacement.returnConstant(true), Continuation::class.java)
+
+        // attestation -> skip it (flip these to true if login still fails)
+        hookSafely(cls, cl, "getAttestationSupported",
+            XC_MethodReplacement.returnConstant(false), Continuation::class.java)
+        hookSafely(cls, cl, "hasAttestationForUnknownPackage",
+            XC_MethodReplacement.returnConstant(false), Continuation::class.java)
+    }
+
+    private fun hookSafely(cls: String, cl: ClassLoader, method: String, repl: XC_MethodReplacement, vararg params: Any) {
+        try {
+            XposedHelpers.findAndHookMethod(cls, cl, method, *params, repl)
+            XposedBridge.log("Hooked $method")
+        } catch (t: Throwable) { XposedBridge.log("MISS $method: $t") }
     }
 
     private fun handleEduDigicard(lpparam: XC_LoadPackage.LoadPackageParam) {
